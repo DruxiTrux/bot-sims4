@@ -1,4 +1,3 @@
-# SERVIDOR FLASK (KEEP ALIVE PARA RENDER)
 import os
 import json
 from threading import Thread
@@ -74,7 +73,10 @@ bot = MyBot()
 def solo_servidor_permitido():
     async def predicate(interaction: discord.Interaction):
         if interaction.guild is None or interaction.guild.id not in SERVIDORES_PERMITIDOS:
-            await interaction.response.send_message("Este bot solo puede usarse en servidores autorizados.", ephemeral=True)
+            await interaction.response.send_message(
+                "Este bot solo puede usarse en servidores autorizados.",
+                ephemeral=True
+            )
             return False
         return True
     return app_commands.check(predicate)
@@ -103,10 +105,12 @@ async def dlc(interaction: discord.Interaction, busqueda: str):
         for codigo, info in packs.items():
             nombre_es = info.get("nombre", "")
             nombre_en = info.get("nombre_en", "")
-            
-            if (busqueda in codigo.lower() or 
-                busqueda in nombre_es.lower() or 
-                busqueda in nombre_en.lower()):
+
+            if (
+                busqueda in codigo.lower()
+                or busqueda in nombre_es.lower()
+                or busqueda in nombre_en.lower()
+            ):
                 resultados.append(f"{codigo} - {nombre_es} ({nombre_en})")
 
         if resultados:
@@ -241,14 +245,34 @@ async def cronologia(interaction: discord.Interaction):
             try:
                 d, m, a = fecha.split("/")
                 return (int(a), int(m), int(d))
-            except:
+            except Exception:
                 return (9999, 99, 99)
 
         packs_ordenados = sorted(packs.items(), key=lambda x: parse_fecha(x[0]))
         mensaje = "====== PACKS POR FECHA DE LANZAMIENTO ======\n"
+        partes = []
 
         for codigo, info in packs_ordenados:
             fecha = fechas.get(codigo, "No disponible")
-            mensaje += f"{fecha}  {codigo} - {info['nombre']} ({info['nombre_en']})\n"
+            linea = f"{fecha}  {codigo} - {info['nombre']} ({info['nombre_en']})\n"
+            if len(mensaje) + len(linea) > 1900:
+                partes.append(mensaje)
+                mensaje = ""
+            mensaje += linea
 
-        await interaction.followup
+        if mensaje:
+            partes.append(mensaje)
+
+        await interaction.followup.send(f"```{partes[0]}```")
+        for parte in partes[1:]:
+            await interaction.followup.send(f"```{parte}```")
+    except Exception as e:
+        await interaction.followup.send(f"Ocurrió un error: {e}")
+
+# ==========================================
+# INICIAR SERVIDOR Y BOT
+# ==========================================
+
+if __name__ == "__main__":
+    keep_alive()
+    bot.run(TOKEN)
