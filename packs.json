@@ -462,5 +462,13 @@
     "SP84": {
         "nombre": "Clueless",
         "nombre_en": "Clueless Kit"
+    },
+    "SP85": {
+        "nombre": "Vestidor de Ensueño",
+        "nombre_en": "Walk in Closet Kit"
+    },
+    "SP86": {
+        "nombre": "Taller de Escritura",
+        "nombre_en": "Writers Room Kit"
     }
 }
