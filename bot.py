@@ -90,6 +90,49 @@ async def on_ready():
     print(f"Conectado como {bot.user}")
 
 # ==========================================
+# FICHAS CON IMAGEN
+# ==========================================
+
+CARPETA_IMAGENES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "imagenes")
+
+COLORES = {
+    "EP": 0x2E9E4F,
+    "GP": 0x2F7FD1,
+    "SP": 0xD9822B,
+    "FP": 0x8A5CC7,
+}
+
+def tipo_de_pack(codigo, info):
+    if codigo.startswith("EP"):
+        return "Pack de expansión"
+    if codigo.startswith("GP"):
+        return "Pack de contenido"
+    if codigo.startswith("FP"):
+        return "Kit gratuito"
+    if info.get("nombre_en", "").endswith("Stuff"):
+        return "Pack de accesorios"
+    return "Kit"
+
+def crear_ficha(codigo):
+    """Devuelve (embed, archivo). El archivo es None si el pack no tiene imagen."""
+    info = packs[codigo]
+    embed = discord.Embed(
+        title=info.get("nombre", codigo),
+        description=info.get("nombre_en", ""),
+        color=COLORES.get(codigo[:2], 0x8A5CC7),
+    )
+    embed.add_field(name="Código", value=codigo, inline=True)
+    embed.add_field(name="Tipo", value=tipo_de_pack(codigo, info), inline=True)
+    embed.add_field(name="Lanzamiento", value=fechas.get(codigo, "No disponible"), inline=True)
+
+    archivo = None
+    ruta = os.path.join(CARPETA_IMAGENES, f"{codigo}.jpg")
+    if os.path.exists(ruta):
+        archivo = discord.File(ruta, filename=f"{codigo}.jpg")
+        embed.set_image(url=f"attachment://{codigo}.jpg")
+    return embed, archivo
+
+# ==========================================
 # COMANDOS SLASH
 # ==========================================
 
@@ -99,8 +142,9 @@ async def on_ready():
 async def dlc(interaction: discord.Interaction, busqueda: str):
     await interaction.response.defer(ephemeral=False)
     try:
-        busqueda = busqueda.lower()
+        busqueda = busqueda.lower().strip()
         resultados = []
+        codigos = []
 
         for codigo, info in packs.items():
             nombre_es = info.get("nombre", "")
@@ -112,8 +156,26 @@ async def dlc(interaction: discord.Interaction, busqueda: str):
                 or busqueda in nombre_en.lower()
             ):
                 resultados.append(f"{codigo} - {nombre_es} ({nombre_en})")
+                codigos.append(codigo)
 
-        if resultados:
+        # Si lo escrito es exactamente un código o un nombre, se muestra solo ese pack
+        exactos = [
+            c for c in codigos
+            if busqueda in (
+                c.lower(),
+                packs[c].get("nombre", "").lower(),
+                packs[c].get("nombre_en", "").lower(),
+            )
+        ]
+        if len(exactos) == 1:
+            codigos = exactos
+
+        # Un solo resultado: ficha con imagen
+        if len(codigos) == 1:
+            embed, archivo = crear_ficha(codigos[0])
+            extra = {"file": archivo} if archivo else {}
+            await interaction.followup.send(embed=embed, **extra)
+        elif resultados:
             mensaje = "\n".join(resultados)
             await interaction.followup.send(f"```{mensaje[:1900]}```")
         else:
